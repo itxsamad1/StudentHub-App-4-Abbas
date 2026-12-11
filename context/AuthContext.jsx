@@ -23,7 +23,6 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [bootstrapping, setBootstrapping] = useState(false);
   const configured = isFirebaseConfigured();
 
   useEffect(() => {
@@ -32,26 +31,25 @@ export function AuthProvider({ children }) {
       return undefined;
     }
 
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       setUser(firebaseUser);
+      setLoading(false);
 
-      if (firebaseUser) {
-        setBootstrapping(true);
+      if (!firebaseUser) {
+        setProfile(null);
+        return;
+      }
+
+      // Bootstrap + profile in background so UI isn't blocked
+      (async () => {
         try {
           await bootstrapFirestore(firebaseUser);
           const nextProfile = await getUserProfile(firebaseUser.uid);
           setProfile(nextProfile);
         } catch (error) {
           console.warn('Bootstrap error:', error?.message || error);
-          setProfile(null);
-        } finally {
-          setBootstrapping(false);
         }
-      } else {
-        setProfile(null);
-      }
-
-      setLoading(false);
+      })();
     });
 
     return unsubscribe;
@@ -68,7 +66,7 @@ export function AuthProvider({ children }) {
       user,
       profile,
       loading,
-      bootstrapping,
+      bootstrapping: false,
       configured,
       login: loginUser,
       register: registerUser,
@@ -81,7 +79,7 @@ export function AuthProvider({ children }) {
       },
       refreshProfile,
     }),
-    [user, profile, loading, bootstrapping, configured, refreshProfile]
+    [user, profile, loading, configured, refreshProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

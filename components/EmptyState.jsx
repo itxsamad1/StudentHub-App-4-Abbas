@@ -4,13 +4,48 @@ import { colors } from '../constants/theme';
 
 export function EmptyState({ icon = 'file-tray-outline', title, subtitle }) {
   return (
-    <View className="items-center justify-center rounded-3xl border border-dashed border-paper-200 bg-paper-50 px-6 py-12">
-      <View className="mb-4 h-14 w-14 items-center justify-center rounded-full bg-teal-50">
-        <Ionicons name={icon} size={28} color={colors.teal600} />
+    <View
+      style={{
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: 24,
+        backgroundColor: colors.white,
+        paddingHorizontal: 22,
+        paddingVertical: 36,
+      }}>
+      <View
+        style={{
+          width: 58,
+          height: 58,
+          borderRadius: 29,
+          backgroundColor: colors.purpleSoft,
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginBottom: 14,
+        }}>
+        <Ionicons name={icon} size={26} color={colors.purpleDeep} />
       </View>
-      <Text className="text-center font-display text-xl text-ink-900">{title}</Text>
+      <Text
+        style={{
+          fontFamily: 'DMSans_700Bold',
+          fontSize: 17,
+          color: colors.ink,
+          textAlign: 'center',
+        }}>
+        {title}
+      </Text>
       {subtitle ? (
-        <Text className="mt-2 text-center font-sans text-sm leading-5 text-mist">{subtitle}</Text>
+        <Text
+          style={{
+            marginTop: 8,
+            fontFamily: 'DMSans_400Regular',
+            fontSize: 13,
+            lineHeight: 20,
+            color: colors.inkSoft,
+            textAlign: 'center',
+          }}>
+          {subtitle}
+        </Text>
       ) : null}
     </View>
   );

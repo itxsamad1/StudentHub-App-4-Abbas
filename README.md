@@ -124,6 +124,12 @@ npm install
 1. Build → **Authentication** → Get started
 2. Sign-in method → **Email/Password** → Enable → Save
 
+### 5b. Enable Firebase Storage (for profile photos)
+
+1. Build → **Storage** → Get started
+2. Start in test mode for demo → Done
+3. Rules can stay open for class demo, e.g. `allow read, write: if request.auth != null;`
+
 ### 6. Create Cloud Firestore
 
 1. Build → **Firestore Database** → Create database

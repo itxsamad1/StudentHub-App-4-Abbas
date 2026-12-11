@@ -1,17 +1,15 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { Screen } from '../../components/Screen';
 import { Card } from '../../components/Card';
 import { EmptyState } from '../../components/EmptyState';
 import { PriorityBadge } from '../../components/PriorityBadge';
+import { Avatar } from '../../components/Avatar';
 import { useAuth } from '../../context/AuthContext';
-import { getTodayClasses } from '../../utils/timetable';
+import { formatTime12h, getTodayClasses } from '../../utils/timetable';
 import { getPendingTasks } from '../../utils/tasks';
-import { getRecentNotes } from '../../utils/notes';
-import { getAnnouncements } from '../../utils/announcements';
 import { colors } from '../../constants/theme';
 
 function greeting() {
@@ -27,26 +25,22 @@ export default function DashboardScreen() {
   const [loading, setLoading] = useState(true);
   const [todayClasses, setTodayClasses] = useState([]);
   const [pendingTasks, setPendingTasks] = useState([]);
-  const [notes, setNotes] = useState([]);
-  const [announcements, setAnnouncements] = useState([]);
+  const hasLoadedOnce = useRef(false);
 
   const load = useCallback(async () => {
     if (!user?.uid || !configured) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!hasLoadedOnce.current) setLoading(true);
     try {
-      const [classes, tasks, recentNotes, notices] = await Promise.all([
+      const [classes, tasks] = await Promise.all([
         getTodayClasses(user.uid),
         getPendingTasks(user.uid),
-        getRecentNotes(user.uid, 3),
-        getAnnouncements(3),
       ]);
       setTodayClasses(classes);
       setPendingTasks(tasks);
-      setNotes(recentNotes);
-      setAnnouncements(notices);
+      hasLoadedOnce.current = true;
     } catch (error) {
       console.warn(error);
     } finally {
@@ -61,130 +55,192 @@ export default function DashboardScreen() {
   );
 
   const name = profile?.name || user?.displayName || 'Student';
+  const photo = profile?.photoURL || user?.photoURL || '';
 
   return (
-    <Screen title={`${greeting()}!`} subtitle={`Welcome back, ${name}`} loading={loading}>
-      <LinearGradient
-        colors={[colors.ink900, colors.teal700]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ borderRadius: 28, padding: 20, marginBottom: 18 }}>
-        <Text className="font-sansMedium text-sm text-teal-100">Today at a glance</Text>
-        <View className="mt-4 flex-row">
-          <View className="mr-3 flex-1 rounded-2xl bg-white/10 p-4">
-            <Text className="font-displayBold text-3xl text-white">
-              {String(todayClasses.length).padStart(2, '0')}
-            </Text>
-            <Text className="mt-1 font-sans text-sm text-teal-100">Today&apos;s classes</Text>
-          </View>
-          <View className="flex-1 rounded-2xl bg-white/10 p-4">
-            <Text className="font-displayBold text-3xl text-white">
-              {String(pendingTasks.length).padStart(2, '0')}
-            </Text>
-            <Text className="mt-1 font-sans text-sm text-teal-100">Pending tasks</Text>
-          </View>
+    <Screen
+      title={`${greeting()}!`}
+      subtitle={`Welcome back, ${name}`}
+      loading={loading}
+      right={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Pressable
+            onPress={() => router.push('/(tabs)/announcements')}
+            style={{
+              width: 42,
+              height: 42,
+              borderRadius: 21,
+              backgroundColor: colors.white,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Ionicons name="notifications-outline" size={20} color={colors.ink} />
+          </Pressable>
+          <Pressable onPress={() => router.push('/(tabs)/profile')}>
+            <Avatar uri={photo} name={name} size={42} />
+          </Pressable>
         </View>
-      </LinearGradient>
+      }>
+      <View style={{ flexDirection: 'row', gap: 12, marginBottom: 18 }}>
+        <Card color={colors.purpleSoft} style={{ flex: 1 }}>
+          <Text style={{ fontFamily: 'DMSans_400Regular', fontSize: 12, color: colors.inkSoft }}>
+            Today&apos;s classes
+          </Text>
+          <Text style={{ marginTop: 8, fontFamily: 'DMSans_700Bold', fontSize: 32, color: colors.ink }}>
+            {String(todayClasses.length).padStart(2, '0')}
+          </Text>
+        </Card>
+        <Card color={colors.mint} style={{ flex: 1 }}>
+          <Text style={{ fontFamily: 'DMSans_400Regular', fontSize: 12, color: colors.inkSoft }}>
+            Pending tasks
+          </Text>
+          <Text style={{ marginTop: 8, fontFamily: 'DMSans_700Bold', fontSize: 32, color: colors.ink }}>
+            {String(pendingTasks.length).padStart(2, '0')}
+          </Text>
+        </Card>
+      </View>
 
-      <Text className="mb-3 font-display text-xl text-ink-900">Quick access</Text>
-      <View className="mb-6 flex-row flex-wrap justify-between">
+      {(profile?.semester || profile?.section) && (
+        <Card style={{ marginBottom: 16 }} color={colors.lilac}>
+          <Text style={{ fontFamily: 'DMSans_500Medium', fontSize: 13, color: colors.inkSoft }}>
+            Academic info
+          </Text>
+          <Text style={{ marginTop: 6, fontFamily: 'DMSans_700Bold', fontSize: 16, color: colors.ink }}>
+            {[profile?.semester, profile?.section].filter(Boolean).join(' · ')}
+          </Text>
+        </Card>
+      )}
+
+      <Text style={{ fontFamily: 'DMSans_700Bold', fontSize: 18, color: colors.ink, marginBottom: 10 }}>
+        Quick access
+      </Text>
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          justifyContent: 'space-between',
+          marginBottom: 18,
+        }}>
         {[
-          { label: 'Timetable', icon: 'calendar', href: '/(tabs)/timetable' },
-          { label: 'Tasks', icon: 'checkbox', href: '/(tabs)/tasks' },
-          { label: 'Notes', icon: 'document-text', href: '/(tabs)/notes' },
-          { label: 'Notices', icon: 'megaphone', href: '/(tabs)/announcements' },
+          { label: 'Schedule', icon: 'calendar', href: '/(tabs)/timetable', color: colors.lilac },
+          { label: 'Tasks', icon: 'checkbox', href: '/(tabs)/tasks', color: colors.peach },
+          { label: 'Notes', icon: 'document-text', href: '/(tabs)/notes', color: colors.mint },
+          { label: 'Groups', icon: 'people', href: '/(tabs)/groups', color: colors.purpleSoft },
         ].map((item) => (
           <Pressable
             key={item.label}
             onPress={() => router.push(item.href)}
-            className="mb-3 w-[48%] flex-row items-center rounded-2xl border border-paper-200 bg-white px-4 py-4">
-            <View className="mr-3 h-10 w-10 items-center justify-center rounded-full bg-teal-50">
-              <Ionicons name={item.icon} size={18} color={colors.teal600} />
+            style={{
+              width: '48%',
+              marginBottom: 10,
+              borderRadius: 20,
+              backgroundColor: colors.white,
+              padding: 14,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 10,
+            }}>
+            <View
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 14,
+                backgroundColor: item.color,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Ionicons name={item.icon} size={18} color={colors.ink} />
             </View>
-            <Text className="font-sansMedium text-sm text-ink-900">{item.label}</Text>
+            <Text style={{ fontFamily: 'DMSans_500Medium', fontSize: 14, color: colors.ink }}>
+              {item.label}
+            </Text>
           </Pressable>
         ))}
       </View>
 
-      <View className="mb-3 flex-row items-center justify-between">
-        <Text className="font-display text-xl text-ink-900">Upcoming assignments</Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 }}>
+        <Text style={{ fontFamily: 'DMSans_700Bold', fontSize: 18, color: colors.ink }}>
+          Upcoming tasks
+        </Text>
         <Pressable onPress={() => router.push('/(tabs)/tasks')}>
-          <Text className="font-sansMedium text-sm text-teal-600">See all</Text>
+          <Text style={{ fontFamily: 'DMSans_500Medium', fontSize: 13, color: colors.purpleDeep }}>
+            See all
+          </Text>
         </Pressable>
       </View>
-
       {pendingTasks.length === 0 ? (
         <EmptyState
           icon="checkbox-outline"
           title="No pending tasks"
-          subtitle="Add an assignment to track deadlines."
+          subtitle="Create your first assignment from the Tasks tab."
         />
       ) : (
         pendingTasks.slice(0, 3).map((task) => (
-          <Card key={task.id} className="mb-3">
-            <View className="flex-row items-start justify-between">
-              <View className="flex-1 pr-3">
-                <Text className="font-sansBold text-base text-ink-900">{task.title}</Text>
-                <Text className="mt-1 font-sans text-sm text-mist">
-                  {task.dueDate ? `Due ${task.dueDate}` : 'No due date'}
-                </Text>
-              </View>
-              <PriorityBadge priority={task.priority} />
-            </View>
+          <Card key={task.id} style={{ marginBottom: 12 }} onPress={() => router.push('/(tabs)/tasks')}>
+            <PriorityBadge priority={task.priority} />
+            <Text style={{ marginTop: 10, fontFamily: 'DMSans_700Bold', fontSize: 17, color: colors.ink }}>
+              {task.title}
+            </Text>
+            <Text style={{ marginTop: 4, fontFamily: 'DMSans_400Regular', fontSize: 12, color: colors.muted }}>
+              {task.dueDate ? `Due ${task.dueDate}` : 'No due date'}
+            </Text>
           </Card>
         ))
       )}
 
-      <Text className="mb-3 mt-6 font-display text-xl text-ink-900">Today&apos;s classes</Text>
+      <Text
+        style={{
+          marginTop: 18,
+          fontFamily: 'DMSans_700Bold',
+          fontSize: 18,
+          color: colors.ink,
+          marginBottom: 10,
+        }}>
+        Today&apos;s classes
+      </Text>
       {todayClasses.length === 0 ? (
         <EmptyState
           icon="calendar-outline"
           title="No classes today"
-          subtitle="Add your weekly timetable to see today’s schedule."
+          subtitle="Add your weekly timetable to see today’s schedule here."
         />
       ) : (
-        todayClasses.map((item) => (
-          <Card key={item.id} className="mb-3">
-            <Text className="font-sansBold text-base text-ink-900">{item.subject}</Text>
-            <Text className="mt-1 font-sans text-sm text-mist">
-              {item.startTime} – {item.endTime}
-              {item.room ? ` · Room ${item.room}` : ''}
-            </Text>
-          </Card>
-        ))
-      )}
-
-      <Text className="mb-3 mt-6 font-display text-xl text-ink-900">Recent notes</Text>
-      {notes.length === 0 ? (
-        <EmptyState
-          icon="document-text-outline"
-          title="No notes yet"
-          subtitle="Capture lecture notes as you study."
-        />
-      ) : (
-        notes.map((note) => (
-          <Card key={note.id} className="mb-3" onPress={() => router.push('/(tabs)/notes')}>
-            <Text className="font-sansMedium text-xs uppercase text-teal-600">{note.subject}</Text>
-            <Text className="mt-1 font-sansBold text-base text-ink-900">{note.title}</Text>
-          </Card>
-        ))
-      )}
-
-      <Text className="mb-3 mt-6 font-display text-xl text-ink-900">Latest announcements</Text>
-      {announcements.length === 0 ? (
-        <EmptyState
-          icon="megaphone-outline"
-          title="No announcements"
-          subtitle="Campus notices will appear here after Firebase setup."
-        />
-      ) : (
-        announcements.map((item) => (
-          <Card key={item.id} className="mb-3">
-            <Text className="font-sansBold text-base text-ink-900">{item.title}</Text>
-            <Text className="mt-1 font-sans text-sm leading-5 text-mist" numberOfLines={2}>
-              {item.description}
-            </Text>
-          </Card>
+        todayClasses.map((item, index) => (
+          <View
+            key={item.id}
+            style={{
+              flexDirection: 'row',
+              marginBottom: 12,
+              backgroundColor: [colors.mint, colors.lilac, colors.peach][index % 3],
+              borderRadius: 20,
+              padding: 14,
+              alignItems: 'center',
+              gap: 12,
+            }}>
+            <View style={{ width: 62 }}>
+              <Text style={{ fontFamily: 'DMSans_700Bold', fontSize: 12, color: colors.ink }}>
+                {formatTime12h(item.startTime)}
+              </Text>
+              <Text style={{ marginTop: 2, fontFamily: 'DMSans_400Regular', fontSize: 11, color: colors.muted }}>
+                {formatTime12h(item.endTime)}
+              </Text>
+            </View>
+            <View style={{ width: 1, alignSelf: 'stretch', backgroundColor: 'rgba(28,27,46,0.08)' }} />
+            <View style={{ flex: 1 }}>
+              <Text
+                style={{ fontFamily: 'DMSans_700Bold', fontSize: 15, color: colors.ink }}
+                numberOfLines={1}
+                ellipsizeMode="tail">
+                {item.subject}
+              </Text>
+              <Text
+                style={{ marginTop: 4, fontFamily: 'DMSans_400Regular', fontSize: 12, color: colors.inkSoft }}
+                numberOfLines={1}>
+                {item.room ? `Room ${item.room}` : 'Room TBA'}
+                {item.teacher ? ` · ${item.teacher}` : ''}
+              </Text>
+            </View>
+          </View>
         ))
       )}
     </Screen>

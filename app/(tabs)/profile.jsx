@@ -1,85 +1,172 @@
 import { useEffect, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Pressable, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { Screen } from '../../components/Screen';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
 import { Card } from '../../components/Card';
+import { Avatar } from '../../components/Avatar';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import { uploadImageAsync } from '../../utils/upload';
 import { colors } from '../../constants/theme';
 
 export default function ProfileScreen() {
-  const { user, profile, updateProfile, logout, configured } = useAuth();
+  const router = useRouter();
+  const toast = useToast();
+  const { user, profile, updateProfile, logout, configured, refreshProfile } = useAuth();
   const [name, setName] = useState('');
   const [university, setUniversity] = useState('');
+  const [semester, setSemester] = useState('');
+  const [section, setSection] = useState('');
+  const [photoURL, setPhotoURL] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setName(profile?.name || user?.displayName || '');
     setUniversity(profile?.university || '');
+    setSemester(profile?.semester || '');
+    setSection(profile?.section || '');
+    setPhotoURL(profile?.photoURL || user?.photoURL || '');
   }, [profile, user]);
 
-  const onSave = async () => {
-    if (!name.trim()) {
-      Alert.alert('Missing name', 'Enter your name.');
+  const pickPhoto = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      toast.show('Please allow photo access to update your profile picture.', 'error');
       return;
     }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.7,
+      allowsEditing: true,
+      aspect: [1, 1],
+    });
+    if (result.canceled || !user?.uid) return;
+
     setSaving(true);
     try {
-      await updateProfile({ name: name.trim(), university: university.trim() });
-      Alert.alert('Saved', 'Profile updated.');
+      const url = await uploadImageAsync(result.assets[0].uri, `avatars/${user.uid}.jpg`);
+      setPhotoURL(url);
+      await updateProfile({ photoURL: url });
+      toast.show('Profile photo updated', 'success');
     } catch (error) {
-      Alert.alert('Update failed', error.message || 'Try again.');
+      toast.show(error, 'error');
     } finally {
       setSaving(false);
     }
   };
 
-  const onLogout = () => {
-    Alert.alert('Sign out', 'Leave StudentHub on this device?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign out',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await logout();
-          } catch (error) {
-            Alert.alert('Logout failed', error.message);
-          }
-        },
-      },
-    ]);
+  const onSave = async () => {
+    if (!name.trim()) {
+      toast.show('Please enter your name.', 'error');
+      return;
+    }
+    setSaving(true);
+    try {
+      await updateProfile({
+        name: name.trim(),
+        university: university.trim(),
+        semester: semester.trim(),
+        section: section.trim(),
+      });
+      await refreshProfile?.();
+      toast.show('Profile saved', 'success');
+    } catch (error) {
+      toast.show(error, 'error');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const initial = (name || user?.email || 'S').charAt(0).toUpperCase();
+  const onLogout = async () => {
+    try {
+      await logout();
+      toast.show('Signed out', 'info');
+    } catch (error) {
+      toast.show(error, 'error');
+    }
+  };
 
   return (
-    <Screen title="Profile" subtitle="Your student account">
-      <LinearGradient
-        colors={[colors.ink900, colors.teal700]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ borderRadius: 28, padding: 20, marginBottom: 18 }}>
-        <View className="h-16 w-16 items-center justify-center rounded-full bg-white/15">
-          <Text className="font-displayBold text-3xl text-white">{initial}</Text>
-        </View>
-        <Text className="mt-4 font-display text-2xl text-white">{name || 'Student'}</Text>
-        <Text className="mt-1 font-sans text-sm text-teal-100">{user?.email || 'No email'}</Text>
-        {!configured ? (
-          <Text className="mt-3 font-sansMedium text-xs text-coral-400">
-            Firebase keys are still placeholders.
+    <Screen
+      title="My profile"
+      headerTint="purple"
+      right={
+        <Pressable
+          onPress={onLogout}
+          style={{
+            width: 42,
+            height: 42,
+            borderRadius: 21,
+            backgroundColor: colors.white,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          <Ionicons name="log-out-outline" size={18} color={colors.danger} />
+        </Pressable>
+      }>
+      <Card style={{ marginBottom: 16 }}>
+        <View style={{ alignItems: 'center', marginBottom: 8 }}>
+          <Avatar
+            uri={photoURL}
+            name={name || 'S'}
+            size={96}
+            editable
+            onPress={pickPhoto}
+          />
+          <Text style={{ marginTop: 10, fontFamily: 'DMSans_700Bold', fontSize: 22, color: colors.ink }}>
+            {name || 'Student'}
           </Text>
-        ) : null}
-      </LinearGradient>
+          <Text style={{ marginTop: 4, fontFamily: 'DMSans_400Regular', fontSize: 13, color: colors.inkSoft }}>
+            {user?.email || 'No email'}
+          </Text>
+          {!configured ? (
+            <Text style={{ marginTop: 8, fontFamily: 'DMSans_500Medium', fontSize: 12, color: colors.danger }}>
+              Firebase keys missing
+            </Text>
+          ) : null}
+        </View>
+      </Card>
 
-      <Card className="mb-4">
-        <Input label="Full name" value={name} onChangeText={setName} placeholder="Your name" />
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 16 }}>
+        <Card
+          style={{ flex: 1 }}
+          color={colors.mint}
+          onPress={() => router.push('/(tabs)/notes')}>
+          <Text style={{ fontFamily: 'DMSans_700Bold', fontSize: 14, color: colors.ink }}>Notes</Text>
+          <Text style={{ marginTop: 4, fontSize: 11, color: colors.inkSoft }}>Open notebook</Text>
+        </Card>
+        <Card
+          style={{ flex: 1 }}
+          color={colors.peach}
+          onPress={() => router.push('/(tabs)/announcements')}>
+          <Text style={{ fontFamily: 'DMSans_700Bold', fontSize: 14, color: colors.ink }}>Notices</Text>
+          <Text style={{ marginTop: 4, fontSize: 11, color: colors.inkSoft }}>Campus updates</Text>
+        </Card>
+      </View>
+
+      <Card style={{ marginBottom: 16 }}>
+        <Input label="Full name" value={name} onChangeText={setName} placeholder="Ali Khan" />
         <Input
           label="University"
           value={university}
           onChangeText={setUniversity}
-          placeholder="University name"
+          placeholder="University of Punjab"
+        />
+        <Input
+          label="Semester"
+          value={semester}
+          onChangeText={setSemester}
+          placeholder="5th Semester"
+        />
+        <Input
+          label="Section"
+          value={section}
+          onChangeText={setSection}
+          placeholder="Section A"
         />
         <Input
           label="Email"
@@ -88,10 +175,7 @@ export default function ProfileScreen() {
           placeholder="Email"
           editable={false}
         />
-        <Text className="mb-4 -mt-2 font-sans text-xs text-mist">
-          Email is managed by Firebase Authentication and cannot be edited here.
-        </Text>
-        <Button title="Save profile" onPress={onSave} loading={saving} />
+        <Button title="Save profile" onPress={onSave} loading={saving} variant="purple" />
       </Card>
 
       <Button title="Sign out" variant="danger" onPress={onLogout} />

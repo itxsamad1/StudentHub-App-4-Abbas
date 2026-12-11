@@ -6,11 +6,25 @@ export function Fab({ onPress, icon = 'add' }) {
   return (
     <Pressable
       onPress={onPress}
-      className="absolute bottom-6 right-5 h-14 w-14 items-center justify-center rounded-full bg-teal-600 shadow-lg"
-      style={({ pressed }) => [
-        { opacity: pressed ? 0.9 : 1, transform: [{ scale: pressed ? 0.96 : 1 }] },
-      ]}>
-      <Ionicons name={icon} size={28} color={colors.white} />
+      style={({ pressed }) => ({
+        position: 'absolute',
+        right: 20,
+        bottom: 110,
+        width: 58,
+        height: 58,
+        borderRadius: 29,
+        backgroundColor: colors.ink,
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: pressed ? 0.9 : 1,
+        transform: [{ scale: pressed ? 0.96 : 1 }],
+        shadowColor: '#000',
+        shadowOpacity: 0.2,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 6 },
+        elevation: 6,
+      })}>
+      <Ionicons name={icon} size={26} color={colors.white} />
     </Pressable>
   );
 }

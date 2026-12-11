@@ -10,6 +10,7 @@ import { FormModal } from '../../components/FormModal';
 import { Input } from '../../components/Input';
 import { PriorityBadge } from '../../components/PriorityBadge';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import {
   createTask,
   deleteTask,
@@ -17,7 +18,7 @@ import {
   toggleTaskComplete,
   updateTask,
 } from '../../utils/tasks';
-import { priorities, colors } from '../../constants/theme';
+import { colors, priorities } from '../../constants/theme';
 
 const emptyForm = {
   title: '',
@@ -27,8 +28,16 @@ const emptyForm = {
   completed: false,
 };
 
+const FILTERS = [
+  { key: 'All', label: 'All task' },
+  { key: 'Pending', label: 'To do' },
+  { key: 'High', label: 'In progress' },
+  { key: 'Completed', label: 'Done' },
+];
+
 export default function TasksScreen() {
   const { user } = useAuth();
+  const toast = useToast();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -37,13 +46,13 @@ export default function TasksScreen() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (soft = false) => {
     if (!user?.uid) return;
-    setLoading(true);
+    if (!soft) setLoading(true);
     try {
       setItems(await getTasks(user.uid));
     } catch (error) {
-      Alert.alert('Error', error.message || 'Could not load tasks.');
+      toast.show(error, 'error');
     } finally {
       setLoading(false);
     }
@@ -51,13 +60,14 @@ export default function TasksScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
+      load(items.length > 0);
     }, [load])
   );
 
   const filtered = useMemo(() => {
     if (filter === 'Pending') return items.filter((t) => !t.completed);
     if (filter === 'Completed') return items.filter((t) => t.completed);
+    if (filter === 'High') return items.filter((t) => !t.completed && t.priority === 'High');
     return items;
   }, [items, filter]);
 
@@ -81,7 +91,7 @@ export default function TasksScreen() {
 
   const onSave = async () => {
     if (!form.title.trim()) {
-      Alert.alert('Missing title', 'Enter a task title.');
+      toast.show('Please enter a task title.', 'error');
       return;
     }
     setSaving(true);
@@ -89,9 +99,10 @@ export default function TasksScreen() {
       if (editing) await updateTask(editing.id, form);
       else await createTask(user.uid, form);
       setModalOpen(false);
-      await load();
+      toast.show(editing ? 'Task updated' : 'Task added', 'success');
+      await load(true);
     } catch (error) {
-      Alert.alert('Save failed', error.message || 'Try again.');
+      toast.show(error, 'error');
     } finally {
       setSaving(false);
     }
@@ -100,9 +111,9 @@ export default function TasksScreen() {
   const onToggle = async (item) => {
     try {
       await toggleTaskComplete(item.id, !item.completed);
-      await load();
+      await load(true);
     } catch (error) {
-      Alert.alert('Update failed', error.message);
+      toast.show(error, 'error');
     }
   };
 
@@ -115,9 +126,10 @@ export default function TasksScreen() {
         onPress: async () => {
           try {
             await deleteTask(item.id);
-            await load();
+            toast.show('Task removed', 'info');
+            await load(true);
           } catch (error) {
-            Alert.alert('Delete failed', error.message);
+            toast.show(error, 'error');
           }
         },
       },
@@ -125,73 +137,127 @@ export default function TasksScreen() {
   };
 
   return (
-    <View className="flex-1">
-      <Screen title="Tasks" subtitle="Assignments & deadlines" loading={loading}>
-        <View className="mb-4 flex-row">
-          {['All', 'Pending', 'Completed'].map((key) => {
-            const active = filter === key;
+    <View style={{ flex: 1 }}>
+      <Screen title="My tasks" loading={loading} onSearch={() => {}}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+          {FILTERS.map((item) => {
+            const active = filter === item.key;
             return (
               <Pressable
-                key={key}
-                onPress={() => setFilter(key)}
-                className={`mr-2 rounded-full px-4 py-2 ${
-                  active ? 'bg-ink-900' : 'bg-paper-100'
-                }`}>
+                key={item.key}
+                onPress={() => setFilter(item.key)}
+                style={{
+                  borderRadius: 999,
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  backgroundColor: active ? colors.ink : colors.white,
+                }}>
                 <Text
-                  className={`font-sansMedium text-sm ${
-                    active ? 'text-white' : 'text-ink-700'
-                  }`}>
-                  {key}
+                  style={{
+                    fontFamily: 'DMSans_500Medium',
+                    fontSize: 13,
+                    color: active ? colors.white : colors.inkSoft,
+                  }}>
+                  {item.label}
                 </Text>
               </Pressable>
             );
           })}
         </View>
 
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            marginBottom: 14,
+          }}>
+          <Text style={{ fontFamily: 'DMSans_500Medium', fontSize: 13, color: colors.inkSoft }}>
+            Filters
+          </Text>
+          <Text style={{ fontFamily: 'DMSans_500Medium', fontSize: 13, color: colors.inkSoft }}>
+            {filtered.length} shown
+          </Text>
+        </View>
+
         {filtered.length === 0 ? (
           <EmptyState
             icon="checkbox-outline"
-            title="No tasks here"
-            subtitle="Tap + to create an assignment."
+            title="No tasks here yet"
+            subtitle="Tap + to create an assignment. You can set priority and due dates."
           />
         ) : (
-          filtered.map((item) => (
-            <Card key={item.id} className="mb-3" onPress={() => openEdit(item)}>
-              <View className="flex-row items-start">
-                <Pressable onPress={() => onToggle(item)} className="mr-3 mt-0.5" hitSlop={8}>
-                  <Ionicons
-                    name={item.completed ? 'checkmark-circle' : 'ellipse-outline'}
-                    size={26}
-                    color={item.completed ? colors.success : colors.mist}
-                  />
-                </Pressable>
-                <View className="flex-1">
-                  <View className="flex-row items-start justify-between">
-                    <Text
-                      className={`flex-1 pr-2 font-sansBold text-base ${
-                        item.completed ? 'text-mist line-through' : 'text-ink-900'
-                      }`}>
-                      {item.title}
-                    </Text>
-                    <PriorityBadge priority={item.priority} />
-                  </View>
-                  {item.description ? (
-                    <Text className="mt-1 font-sans text-sm text-mist" numberOfLines={2}>
-                      {item.description}
-                    </Text>
-                  ) : null}
-                  <View className="mt-2 flex-row items-center justify-between">
-                    <Text className="font-sans text-xs text-ink-700">
-                      {item.dueDate ? `Due ${item.dueDate}` : 'No due date'}
-                    </Text>
-                    <Pressable onPress={() => onDelete(item)}>
-                      <Text className="font-sansMedium text-xs text-coral-500">Delete</Text>
-                    </Pressable>
-                  </View>
+          filtered.map((item) => {
+            const progress = item.completed ? 100 : item.priority === 'High' ? 65 : item.priority === 'Medium' ? 35 : 15;
+            return (
+              <Card key={item.id} style={{ marginBottom: 14 }} onPress={() => openEdit(item)}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                  <PriorityBadge priority={item.priority} completed={item.completed} />
+                  <Pressable onPress={() => onToggle(item)} hitSlop={10}>
+                    <Ionicons
+                      name={item.completed ? 'checkmark-circle' : 'ellipse-outline'}
+                      size={24}
+                      color={item.completed ? colors.success : colors.muted}
+                    />
+                  </Pressable>
                 </View>
-              </View>
-            </Card>
-          ))
+                <Text
+                  style={{
+                    marginTop: 12,
+                    fontFamily: 'DMSans_700Bold',
+                    fontSize: 20,
+                    color: colors.ink,
+                    textDecorationLine: item.completed ? 'line-through' : 'none',
+                  }}>
+                  {item.title}
+                </Text>
+                <Text
+                  style={{
+                    marginTop: 6,
+                    fontFamily: 'DMSans_400Regular',
+                    fontSize: 13,
+                    color: colors.inkSoft,
+                  }}>
+                  {item.description || 'General assignment'}
+                </Text>
+                <View
+                  style={{
+                    marginTop: 14,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Ionicons name="calendar-outline" size={14} color={colors.muted} />
+                    <Text style={{ fontFamily: 'DMSans_400Regular', fontSize: 12, color: colors.muted }}>
+                      {item.dueDate || 'No due date'}
+                    </Text>
+                  </View>
+                  <Pressable onPress={() => onDelete(item)}>
+                    <Text style={{ fontFamily: 'DMSans_500Medium', fontSize: 12, color: colors.danger }}>
+                      Delete
+                    </Text>
+                  </Pressable>
+                </View>
+                <View
+                  style={{
+                    marginTop: 14,
+                    height: 8,
+                    borderRadius: 999,
+                    backgroundColor: colors.line,
+                    overflow: 'hidden',
+                  }}>
+                  <View
+                    style={{
+                      width: `${progress}%`,
+                      height: '100%',
+                      borderRadius: 999,
+                      backgroundColor: item.completed ? colors.success : colors.purple,
+                    }}
+                  />
+                </View>
+              </Card>
+            );
+          })
         )}
       </Screen>
 
@@ -203,18 +269,18 @@ export default function TasksScreen() {
         onClose={() => setModalOpen(false)}
         onSubmit={onSave}
         loading={saving}
-        submitLabel={editing ? 'Update' : 'Create task'}>
+        submitLabel={editing ? 'Update task' : 'Create task'}>
         <Input
           label="Title"
           value={form.title}
           onChangeText={(title) => setForm((f) => ({ ...f, title }))}
-          placeholder="Project submission"
+          placeholder="Read poem & answer questions"
         />
         <Input
-          label="Description"
+          label="Subject / description"
           value={form.description}
           onChangeText={(description) => setForm((f) => ({ ...f, description }))}
-          placeholder="Details…"
+          placeholder="English Literature"
           multiline
         />
         <Input
@@ -224,21 +290,34 @@ export default function TasksScreen() {
           placeholder="2026-12-15"
           autoCapitalize="none"
         />
-        <Text className="mb-2 font-sansMedium text-sm text-ink-700">Priority</Text>
-        <View className="mb-4 flex-row">
+        <Text
+          style={{
+            marginBottom: 8,
+            fontFamily: 'DMSans_500Medium',
+            fontSize: 13,
+            color: colors.inkSoft,
+          }}>
+          Priority
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
           {priorities.map((priority) => {
             const active = form.priority === priority;
             return (
               <Pressable
                 key={priority}
                 onPress={() => setForm((f) => ({ ...f, priority }))}
-                className={`mr-2 rounded-full px-4 py-2 ${
-                  active ? 'bg-teal-600' : 'bg-paper-100'
-                }`}>
+                style={{
+                  borderRadius: 999,
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  backgroundColor: active ? colors.purple : colors.white,
+                }}>
                 <Text
-                  className={`font-sansMedium text-sm ${
-                    active ? 'text-white' : 'text-ink-700'
-                  }`}>
+                  style={{
+                    fontFamily: 'DMSans_500Medium',
+                    fontSize: 13,
+                    color: active ? colors.white : colors.inkSoft,
+                  }}>
                   {priority}
                 </Text>
               </Pressable>

@@ -8,12 +8,15 @@ import { Fab } from '../../components/Fab';
 import { FormModal } from '../../components/FormModal';
 import { Input } from '../../components/Input';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { createNote, deleteNote, getNotes, updateNote } from '../../utils/notes';
+import { colors } from '../../constants/theme';
 
 const emptyForm = { title: '', content: '', subject: 'General' };
 
 export default function NotesScreen() {
   const { user } = useAuth();
+  const toast = useToast();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -22,13 +25,13 @@ export default function NotesScreen() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (soft = false) => {
     if (!user?.uid) return;
-    setLoading(true);
+    if (!soft) setLoading(true);
     try {
       setItems(await getNotes(user.uid));
     } catch (error) {
-      Alert.alert('Error', error.message || 'Could not load notes.');
+      toast.show(error, 'error');
     } finally {
       setLoading(false);
     }
@@ -36,7 +39,7 @@ export default function NotesScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
+      load(items.length > 0);
     }, [load])
   );
 
@@ -69,7 +72,7 @@ export default function NotesScreen() {
 
   const onSave = async () => {
     if (!form.title.trim()) {
-      Alert.alert('Missing title', 'Enter a note title.');
+      toast.show('Please enter a note title.', 'error');
       return;
     }
     setSaving(true);
@@ -77,9 +80,10 @@ export default function NotesScreen() {
       if (editing) await updateNote(editing.id, form);
       else await createNote(user.uid, form);
       setModalOpen(false);
-      await load();
+      toast.show(editing ? 'Note updated' : 'Note saved', 'success');
+      await load(true);
     } catch (error) {
-      Alert.alert('Save failed', error.message || 'Try again.');
+      toast.show(error, 'error');
     } finally {
       setSaving(false);
     }
@@ -94,9 +98,10 @@ export default function NotesScreen() {
         onPress: async () => {
           try {
             await deleteNote(item.id);
-            await load();
+            toast.show('Note removed', 'info');
+            await load(true);
           } catch (error) {
-            Alert.alert('Delete failed', error.message);
+            toast.show(error, 'error');
           }
         },
       },
@@ -104,10 +109,10 @@ export default function NotesScreen() {
   };
 
   return (
-    <View className="flex-1">
-      <Screen title="Notes" subtitle="Digital study notebook" loading={loading}>
+    <View style={{ flex: 1 }}>
+      <Screen title="My notes" subtitle="Study notebook" loading={loading}>
         <Input
-          label="Search"
+          label="Search notes"
           value={search}
           onChangeText={setSearch}
           placeholder="Search by title, subject, or content"
@@ -118,27 +123,47 @@ export default function NotesScreen() {
           <EmptyState
             icon="document-text-outline"
             title={search ? 'No matching notes' : 'No notes yet'}
-            subtitle="Tap + to capture a study note."
+            subtitle="Tap + to capture lecture notes by subject."
           />
         ) : (
-          filtered.map((item) => (
-            <Card key={item.id} className="mb-3" onPress={() => openEdit(item)}>
-              <View className="flex-row items-start justify-between">
-                <View className="flex-1 pr-3">
-                  <Text className="font-sansMedium text-xs uppercase text-teal-600">
-                    {item.subject}
-                  </Text>
-                  <Text className="mt-1 font-sansBold text-lg text-ink-900">{item.title}</Text>
-                  {item.content ? (
-                    <Text className="mt-1 font-sans text-sm leading-5 text-mist" numberOfLines={3}>
-                      {item.content}
-                    </Text>
-                  ) : null}
-                </View>
+          filtered.map((item, index) => (
+            <Card
+              key={item.id}
+              color={[colors.white, colors.lilac, colors.mint, colors.peach][index % 4]}
+              style={{ marginBottom: 12 }}
+              onPress={() => openEdit(item)}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text
+                  style={{
+                    fontFamily: 'DMSans_500Medium',
+                    fontSize: 11,
+                    color: colors.purpleDeep,
+                    textTransform: 'uppercase',
+                  }}>
+                  {item.subject}
+                </Text>
                 <Pressable onPress={() => onDelete(item)}>
-                  <Text className="font-sansMedium text-sm text-coral-500">Delete</Text>
+                  <Text style={{ fontFamily: 'DMSans_500Medium', fontSize: 12, color: colors.danger }}>
+                    Delete
+                  </Text>
                 </Pressable>
               </View>
+              <Text style={{ marginTop: 8, fontFamily: 'DMSans_700Bold', fontSize: 18, color: colors.ink }}>
+                {item.title}
+              </Text>
+              {item.content ? (
+                <Text
+                  numberOfLines={3}
+                  style={{
+                    marginTop: 6,
+                    fontFamily: 'DMSans_400Regular',
+                    fontSize: 13,
+                    lineHeight: 20,
+                    color: colors.inkSoft,
+                  }}>
+                  {item.content}
+                </Text>
+              ) : null}
             </Card>
           ))
         )}
@@ -152,7 +177,7 @@ export default function NotesScreen() {
         onClose={() => setModalOpen(false)}
         onSubmit={onSave}
         loading={saving}
-        submitLabel={editing ? 'Update' : 'Save note'}>
+        submitLabel={editing ? 'Update note' : 'Save note'}>
         <Input
           label="Title"
           value={form.title}

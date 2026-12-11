@@ -1,5 +1,26 @@
-import { ActivityIndicator, Pressable, Text } from 'react-native';
+import { ActivityIndicator, Text, TouchableOpacity } from 'react-native';
 import { colors } from '../constants/theme';
+
+const VARIANTS = {
+  primary: {
+    bg: colors.ink,
+    text: colors.white,
+  },
+  purple: {
+    bg: colors.purple,
+    text: colors.white,
+  },
+  danger: {
+    bg: colors.danger,
+    text: colors.white,
+  },
+  ghost: {
+    bg: colors.white,
+    text: colors.ink,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+};
 
 export function Button({
   title,
@@ -7,33 +28,44 @@ export function Button({
   variant = 'primary',
   loading = false,
   disabled = false,
-  className = '',
+  style,
 }) {
-  const base = 'items-center justify-center rounded-2xl px-5 py-4';
-  const variants = {
-    primary: 'bg-teal-600',
-    danger: 'bg-coral-500',
-    ghost: 'border border-ink-700/15 bg-transparent',
-  };
+  const theme = VARIANTS[variant] || VARIANTS.primary;
 
   return (
-    <Pressable
+    <TouchableOpacity
+      activeOpacity={0.88}
       onPress={onPress}
       disabled={disabled || loading}
-      className={`${base} ${variants[variant] || variants.primary} ${
-        disabled || loading ? 'opacity-60' : ''
-      } ${className}`}
-      style={({ pressed }) => [{ opacity: pressed ? 0.88 : 1 }]}>
+      style={[
+        {
+          minHeight: 56,
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: 18,
+          paddingVertical: 16,
+          paddingHorizontal: 18,
+          backgroundColor: theme.bg,
+          borderWidth: theme.borderWidth || 0,
+          borderColor: theme.borderColor || 'transparent',
+          opacity: disabled || loading ? 0.55 : 1,
+          marginTop: 4,
+        },
+        style,
+      ]}>
       {loading ? (
-        <ActivityIndicator color={variant === 'ghost' ? colors.ink900 : colors.white} />
+        <ActivityIndicator color={theme.text} />
       ) : (
         <Text
-          className={`font-sansBold text-base ${
-            variant === 'ghost' ? 'text-ink-900' : 'text-white'
-          }`}>
+          style={{
+            color: theme.text,
+            fontFamily: 'DMSans_700Bold',
+            fontSize: 16,
+            fontWeight: '700',
+          }}>
           {title}
         </Text>
       )}
-    </Pressable>
+    </TouchableOpacity>
   );
 }

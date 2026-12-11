@@ -1,22 +1,19 @@
 import { Text, View } from 'react-native';
+import { priorityMeta } from '../constants/theme';
 
-const badgeClass = {
-  High: 'bg-coral-500/15',
-  Medium: 'bg-amber-500/15',
-  Low: 'bg-teal-50',
-};
-
-const textClass = {
-  High: 'text-coral-600',
-  Medium: 'text-amber-700',
-  Low: 'text-teal-700',
-};
-
-export function PriorityBadge({ priority = 'Medium' }) {
+export function PriorityBadge({ priority = 'Medium', completed = false }) {
+  const meta = completed ? priorityMeta.Done : priorityMeta[priority] || priorityMeta.Medium;
   return (
-    <View className={`rounded-full px-2.5 py-1 ${badgeClass[priority] || badgeClass.Medium}`}>
-      <Text className={`font-sansMedium text-xs ${textClass[priority] || textClass.Medium}`}>
-        {priority}
+    <View
+      style={{
+        alignSelf: 'flex-start',
+        borderRadius: 999,
+        backgroundColor: meta.bg,
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+      }}>
+      <Text style={{ fontFamily: 'DMSans_500Medium', fontSize: 11, color: meta.text }}>
+        {meta.label}
       </Text>
     </View>
   );

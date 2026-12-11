@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -9,108 +8,198 @@ import {
   View,
 } from 'react-native';
 import { Link } from 'expo-router';
-import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as ImagePicker from 'expo-image-picker';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
+import { Avatar } from '../../components/Avatar';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import { uploadImageAsync } from '../../utils/upload';
 import { colors } from '../../constants/theme';
 
 export default function RegisterScreen() {
   const { register, configured } = useAuth();
+  const toast = useToast();
   const [name, setName] = useState('');
   const [university, setUniversity] = useState('');
+  const [semester, setSemester] = useState('');
+  const [section, setSection] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [localPhoto, setLocalPhoto] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const pickPhoto = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      toast.show('Please allow photo access to set your profile picture.', 'error');
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.7,
+      allowsEditing: true,
+      aspect: [1, 1],
+    });
+    if (!result.canceled) {
+      setLocalPhoto(result.assets[0].uri);
+    }
+  };
 
   const onSubmit = async () => {
     if (!configured) {
-      Alert.alert(
-        'Firebase not configured',
-        'Paste your Firebase Web config into .env, then restart with: npx expo start -c'
-      );
+      toast.show('App is not connected yet. Ask your teammate to finish setup.', 'error');
       return;
     }
     if (!name.trim() || !email.trim() || password.length < 6) {
-      Alert.alert(
-        'Check your details',
-        'Name, email, and a password of at least 6 characters are required.'
-      );
+      toast.show('Please fill name, email, and a password of at least 6 characters.', 'error');
+      return;
+    }
+    if (!semester.trim() || !section.trim()) {
+      toast.show('Please enter your semester and section.', 'error');
       return;
     }
 
     setLoading(true);
     try {
-      await register({ name, email, password, university });
+      const user = await register({
+        name,
+        email,
+        password,
+        university,
+        semester,
+        section,
+        photoURL: '',
+      });
+
+      if (localPhoto && user?.uid) {
+        try {
+          const photoURL = await uploadImageAsync(localPhoto, `avatars/${user.uid}.jpg`);
+          const { updateUserProfile } = await import('../../utils/auth');
+          await updateUserProfile(user.uid, { photoURL });
+          await user.reload?.();
+        } catch {
+          toast.show('Account created, but photo could not be uploaded. You can add it later in Profile.', 'info');
+        }
+      }
+
+      toast.show('Account created successfully', 'success');
     } catch (error) {
-      Alert.alert('Registration failed', error.message || 'Try again.');
+      toast.show(error, 'error');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <LinearGradient
-      colors={[colors.ink950, colors.ink800, colors.teal700]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 1, y: 1 }}
-      style={{ flex: 1 }}>
-      <SafeAreaView className="flex-1">
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          className="flex-1">
-          <ScrollView
-            contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24 }}
-            keyboardShouldPersistTaps="handled">
-            <View className="mb-8">
-              <Text className="font-sansMedium text-sm uppercase tracking-[3px] text-teal-100">
-                StudentHub
-              </Text>
-              <Text className="mt-3 font-displayBold text-4xl text-white">Join campus</Text>
-              <Text className="mt-3 max-w-[300px] font-sans text-base leading-6 text-teal-100/80">
-                Create your academic workspace in under a minute.
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.purpleSoft }}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 10 : 0}>
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 22 }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag">
+          <Text
+            style={{
+              fontFamily: 'DMSans_500Medium',
+              fontSize: 12,
+              letterSpacing: 2,
+              color: colors.purpleDeep,
+              textTransform: 'uppercase',
+            }}>
+            StudentHub
+          </Text>
+          <Text
+            style={{
+              marginTop: 10,
+              fontFamily: 'DMSans_700Bold',
+              fontSize: 34,
+              color: colors.ink,
+            }}>
+            Join campus
+          </Text>
+          <Text
+            style={{
+              marginTop: 8,
+              marginBottom: 22,
+              fontFamily: 'DMSans_400Regular',
+              fontSize: 14,
+              lineHeight: 22,
+              color: colors.inkSoft,
+            }}>
+            Create your academic workspace in under a minute.
+          </Text>
+
+          <View style={{ backgroundColor: colors.white, borderRadius: 28, padding: 18 }}>
+            <View style={{ alignItems: 'center', marginBottom: 16 }}>
+              <Avatar
+                uri={localPhoto}
+                name={name || 'A'}
+                size={88}
+                editable
+                onPress={pickPhoto}
+              />
+              <Text style={{ marginTop: 8, fontFamily: 'DMSans_500Medium', fontSize: 12, color: colors.muted }}>
+                Tap to add profile photo
               </Text>
             </View>
 
-            <View className="rounded-[28px] bg-paper-50 p-5">
-              <Input label="Full name" value={name} onChangeText={setName} placeholder="Alex Rivera" />
-              <Input
-                label="University"
-                value={university}
-                onChangeText={setUniversity}
-                placeholder="Your university"
-              />
-              <Input
-                label="Email"
-                value={email}
-                onChangeText={setEmail}
-                placeholder="you@university.edu"
-                keyboardType="email-address"
-                autoCapitalize="none"
-              />
-              <Input
-                label="Password"
-                value={password}
-                onChangeText={setPassword}
-                placeholder="At least 6 characters"
-                secureTextEntry
-                autoCapitalize="none"
-              />
-              <Button title="Create account" onPress={onSubmit} loading={loading} />
+            <Input label="Full name" value={name} onChangeText={setName} placeholder="Ali Khan" />
+            <Input
+              label="University"
+              value={university}
+              onChangeText={setUniversity}
+              placeholder="University of Punjab"
+            />
+            <Input
+              label="Semester"
+              value={semester}
+              onChangeText={setSemester}
+              placeholder="5th Semester"
+            />
+            <Input
+              label="Section"
+              value={section}
+              onChangeText={setSection}
+              placeholder="Section A"
+            />
+            <Input
+              label="Email"
+              value={email}
+              onChangeText={setEmail}
+              placeholder="ali.khan@gmail.com"
+              keyboardType="email-address"
+              autoCapitalize="none"
+            />
+            <Input
+              label="Password"
+              value={password}
+              onChangeText={setPassword}
+              placeholder="At least 6 characters"
+              secureTextEntry
+              autoCapitalize="none"
+            />
 
-              <View className="mt-5 flex-row justify-center">
-                <Text className="font-sans text-sm text-mist">Already enrolled? </Text>
-                <Link href="/(auth)/login" asChild>
-                  <Pressable>
-                    <Text className="font-sansBold text-sm text-teal-600">Sign in</Text>
-                  </Pressable>
-                </Link>
-              </View>
+            <Button title="Sign up" onPress={onSubmit} loading={loading} variant="purple" />
+
+            <View style={{ marginTop: 18, flexDirection: 'row', justifyContent: 'center' }}>
+              <Text style={{ fontFamily: 'DMSans_400Regular', fontSize: 13, color: colors.muted }}>
+                Already enrolled?{' '}
+              </Text>
+              <Link href="/(auth)/login" asChild>
+                <Pressable>
+                  <Text style={{ fontFamily: 'DMSans_700Bold', fontSize: 13, color: colors.purpleDeep }}>
+                    Login
+                  </Text>
+                </Pressable>
+              </Link>
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </LinearGradient>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }

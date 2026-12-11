@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Screen } from '../../components/Screen';
 import { Card } from '../../components/Card';
@@ -8,28 +8,31 @@ import { Fab } from '../../components/Fab';
 import { FormModal } from '../../components/FormModal';
 import { Input } from '../../components/Input';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import {
   createAnnouncement,
   deleteAnnouncement,
   getAnnouncements,
 } from '../../utils/announcements';
+import { colors } from '../../constants/theme';
 
 const emptyForm = { title: '', description: '' };
 
 export default function AnnouncementsScreen() {
   const { user } = useAuth();
+  const toast = useToast();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (soft = false) => {
+    if (!soft) setLoading(true);
     try {
       setItems(await getAnnouncements());
     } catch (error) {
-      Alert.alert('Error', error.message || 'Could not load announcements.');
+      toast.show(error, 'error');
     } finally {
       setLoading(false);
     }
@@ -37,13 +40,13 @@ export default function AnnouncementsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      load();
+      load(items.length > 0);
     }, [load])
   );
 
   const onSave = async () => {
     if (!form.title.trim()) {
-      Alert.alert('Missing title', 'Enter an announcement title.');
+      toast.show('Enter announcement title', 'error');
       return;
     }
     setSaving(true);
@@ -51,36 +54,28 @@ export default function AnnouncementsScreen() {
       await createAnnouncement(user, form);
       setModalOpen(false);
       setForm(emptyForm);
-      await load();
+      toast.show('Notice published', 'success');
+      await load(true);
     } catch (error) {
-      Alert.alert('Post failed', error.message || 'Try again.');
+      toast.show(error, 'error');
     } finally {
       setSaving(false);
     }
   };
 
-  const onDelete = (item) => {
+  const onDelete = async (item) => {
     const canDelete = item.createdBy === user?.uid || item.createdBy === 'system';
     if (!canDelete) {
-      Alert.alert('Not allowed', 'You can only delete your own announcements.');
+      toast.show('You can only delete your own notices', 'error');
       return;
     }
-
-    Alert.alert('Delete announcement', `Remove "${item.title}"?`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteAnnouncement(item.id);
-            await load();
-          } catch (error) {
-            Alert.alert('Delete failed', error.message);
-          }
-        },
-      },
-    ]);
+    try {
+      await deleteAnnouncement(item.id);
+      toast.show('Notice deleted', 'info');
+      await load(true);
+    } catch (error) {
+      toast.show(error, 'error');
+    }
   };
 
   const formatDate = (createdAt) => {
@@ -93,33 +88,51 @@ export default function AnnouncementsScreen() {
   };
 
   return (
-    <View className="flex-1">
-      <Screen title="Announcements" subtitle="Campus notices & updates" loading={loading}>
+    <View style={{ flex: 1 }}>
+      <Screen title="Announcements" subtitle="Campus notices" loading={loading}>
         {items.length === 0 ? (
           <EmptyState
             icon="megaphone-outline"
             title="No announcements yet"
-            subtitle="Post a campus notice with the + button. First login also seeds sample notices."
+            subtitle="Tap + to post a campus notice. First login also seeds sample notices."
           />
         ) : (
-          items.map((item) => (
-            <Card key={item.id} className="mb-3">
-              <View className="flex-row items-start justify-between">
-                <View className="flex-1 pr-3">
-                  <Text className="font-sansMedium text-xs uppercase text-teal-600">
-                    {item.createdByName || 'Campus'} · {formatDate(item.createdAt)}
-                  </Text>
-                  <Text className="mt-1 font-sansBold text-lg text-ink-900">{item.title}</Text>
-                  <Text className="mt-2 font-sans text-sm leading-5 text-ink-700">
-                    {item.description}
-                  </Text>
-                </View>
+          items.map((item, index) => (
+            <Card
+              key={item.id}
+              color={[colors.white, colors.purpleSoft, colors.mint][index % 3]}
+              style={{ marginBottom: 12 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                <Text
+                  style={{
+                    fontFamily: 'DMSans_500Medium',
+                    fontSize: 11,
+                    color: colors.purpleDeep,
+                    textTransform: 'uppercase',
+                  }}>
+                  {item.createdByName || 'Campus'} · {formatDate(item.createdAt)}
+                </Text>
                 {(item.createdBy === user?.uid || item.createdBy === 'system') && (
                   <Pressable onPress={() => onDelete(item)}>
-                    <Text className="font-sansMedium text-sm text-coral-500">Delete</Text>
+                    <Text style={{ fontFamily: 'DMSans_500Medium', fontSize: 12, color: colors.danger }}>
+                      Delete
+                    </Text>
                   </Pressable>
                 )}
               </View>
+              <Text style={{ marginTop: 8, fontFamily: 'DMSans_700Bold', fontSize: 18, color: colors.ink }}>
+                {item.title}
+              </Text>
+              <Text
+                style={{
+                  marginTop: 8,
+                  fontFamily: 'DMSans_400Regular',
+                  fontSize: 13,
+                  lineHeight: 20,
+                  color: colors.inkSoft,
+                }}>
+                {item.description}
+              </Text>
             </Card>
           ))
         )}

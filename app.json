@@ -4,11 +4,16 @@
     "slug": "studenthub",
     "version": "1.0.0",
     "scheme": "studenthub",
-    "platforms": ["ios", "android"],
+    "platforms": [
+      "ios",
+      "android"
+    ],
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "assetBundlePatterns": ["**/*"],
+    "assetBundlePatterns": [
+      "**/*"
+    ],
     "web": {
       "bundler": "metro",
       "output": "static",
@@ -22,6 +27,13 @@
         {
           "image": "./assets/splash.png",
           "backgroundColor": "#0B1F29"
+        }
+      ],
+      "expo-image",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow StudentHub to access your photos for profile pictures."
         }
       ]
     ],
