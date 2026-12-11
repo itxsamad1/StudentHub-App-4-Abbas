@@ -3,37 +3,36 @@
 **Yes.** The APK talks to **Firebase cloud** (Auth + Firestore + Storage).  
 Once installed on a phone, classmates can use the app with internet even if your laptop is shut down. Expo Go / Metro is only for development.
 
-## Fastest path (recommended): EAS cloud build
+## Ready APK (this machine)
 
-```bash
-npx eas-cli login
-npx eas-cli build -p android --profile preview
+```
+docs/apk/StudentHub-release.apk
 ```
 
-`eas.json` is already configured for an **APK** (`preview` profile).  
-EAS will give you a download link you can share.
+~44 MB, arm64-v8a, debug-signed (fine for class demo / sideload).
 
-## Local Windows build note
+## Why local Windows builds failed (and how we fixed it)
 
-Native CMake modules hit Windows `MAX_PATH` on this machine. If you want a local APK:
+Root cause was **not** Expo/Firebase. It was Windows + Android NDK CMake:
 
-1. Enable long paths (Admin PowerShell):
+1. React Native native modules generate **very long object paths**
+2. Stock Android SDK `ninja.exe` (3.22.1) does **not** honor Windows long-paths well
+3. Error looked like: `ninja: error: mkdir(...rngesturehandler_codegen...): No such file or directory`
 
-```powershell
-New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name "LongPathsEnabled" -Value 1 -PropertyType DWORD -Force
-```
+Fix that worked here:
 
-2. Restart the terminal, then:
+1. Enable Windows long paths (`LongPathsEnabled = 1`)
+2. Build from a short folder (`C:\a`) so path stays shorter
+3. Replace `%LOCALAPPDATA%\Android\Sdk\cmake\3.22.1\bin\ninja.exe` with **Ninja 1.12.1**
+4. `gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a`
+
+## Rebuild later
 
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-cd android
+# Prefer the short copy if present:
+cd C:\a\android
 .\gradlew.bat assembleRelease -PreactNativeArchitectures=arm64-v8a
+# APK lands under C:\b\outputs\apk\release\ (custom buildDir) or android/app/build/outputs/apk/release/
 ```
-
-3. APK output:
-
-`android/app/build/outputs/apk/release/app-release.apk`
-
-(Copy it to `docs/` and share.)

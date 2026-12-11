@@ -51,6 +51,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#EDE9FF"
       }
-    }
+    },
+    "newArchEnabled": false
   }
 }
