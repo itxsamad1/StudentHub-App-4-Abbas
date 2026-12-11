@@ -45,9 +45,11 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.studenthub.app",
+      "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0B1F29"
+        "backgroundColor": "#EDE9FF"
       }
     }
   }

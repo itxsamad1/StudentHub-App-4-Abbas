@@ -232,10 +232,18 @@ export default function TasksScreen() {
                       {item.dueDate || 'No due date'}
                     </Text>
                   </View>
-                  <Pressable onPress={() => onDelete(item)}>
-                    <Text style={{ fontFamily: 'DMSans_500Medium', fontSize: 12, color: colors.danger }}>
-                      Delete
-                    </Text>
+                  <Pressable
+                    onPress={() => onDelete(item)}
+                    hitSlop={8}
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 12,
+                      backgroundColor: '#FDECEC',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <Ionicons name="trash-outline" size={16} color={colors.danger} />
                   </Pressable>
                 </View>
                 <View

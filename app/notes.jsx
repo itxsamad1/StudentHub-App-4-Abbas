@@ -164,10 +164,18 @@ export default function NotesScreen() {
                   }}>
                   {item.subject}
                 </Text>
-                <Pressable onPress={() => onDelete(item)}>
-                  <Text style={{ fontFamily: 'DMSans_500Medium', fontSize: 12, color: colors.danger }}>
-                    Delete
-                  </Text>
+                <Pressable
+                  onPress={() => onDelete(item)}
+                  hitSlop={8}
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 12,
+                    backgroundColor: '#FDECEC',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  <Ionicons name="trash-outline" size={16} color={colors.danger} />
                 </Pressable>
               </View>
               <Text style={{ marginTop: 8, fontFamily: 'DMSans_700Bold', fontSize: 18, color: colors.ink }}>
