@@ -1,22 +1,24 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
-import { Screen } from '../../components/Screen';
-import { Card } from '../../components/Card';
-import { EmptyState } from '../../components/EmptyState';
-import { Fab } from '../../components/Fab';
-import { FormModal } from '../../components/FormModal';
-import { Input } from '../../components/Input';
-import { useAuth } from '../../context/AuthContext';
-import { useToast } from '../../context/ToastContext';
-import { createNote, deleteNote, getNotes, updateNote } from '../../utils/notes';
-import { colors } from '../../constants/theme';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { Screen } from '../components/Screen';
+import { Card } from '../components/Card';
+import { EmptyState } from '../components/EmptyState';
+import { Fab } from '../components/Fab';
+import { FormModal } from '../components/FormModal';
+import { Input } from '../components/Input';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
+import { createNote, deleteNote, getNotes, updateNote } from '../utils/notes';
+import { colors } from '../constants/theme';
 
 const emptyForm = { title: '', content: '', subject: 'General' };
 
 export default function NotesScreen() {
   const { user } = useAuth();
   const toast = useToast();
+  const router = useRouter();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -25,17 +27,20 @@ export default function NotesScreen() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm);
 
-  const load = useCallback(async (soft = false) => {
-    if (!user?.uid) return;
-    if (!soft) setLoading(true);
-    try {
-      setItems(await getNotes(user.uid));
-    } catch (error) {
-      toast.show(error, 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [user?.uid]);
+  const load = useCallback(
+    async (soft = false) => {
+      if (!user?.uid) return;
+      if (!soft) setLoading(true);
+      try {
+        setItems(await getNotes(user.uid));
+      } catch (error) {
+        toast.show(error, 'error');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [user?.uid]
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -110,7 +115,24 @@ export default function NotesScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen title="My notes" subtitle="Study notebook" loading={loading}>
+      <Screen
+        title="My notes"
+        subtitle="Study notebook"
+        loading={loading}
+        right={
+          <Pressable
+            onPress={() => router.back()}
+            style={{
+              width: 42,
+              height: 42,
+              borderRadius: 21,
+              backgroundColor: colors.white,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Ionicons name="arrow-back" size={18} color={colors.ink} />
+          </Pressable>
+        }>
         <Input
           label="Search notes"
           value={search}

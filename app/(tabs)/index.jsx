@@ -65,7 +65,7 @@ export default function DashboardScreen() {
       right={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Pressable
-            onPress={() => router.push('/(tabs)/announcements')}
+            onPress={() => router.push('/announcements')}
             style={{
               width: 42,
               height: 42,
@@ -124,7 +124,7 @@ export default function DashboardScreen() {
         {[
           { label: 'Schedule', icon: 'calendar', href: '/(tabs)/timetable', color: colors.lilac },
           { label: 'Tasks', icon: 'checkbox', href: '/(tabs)/tasks', color: colors.peach },
-          { label: 'Notes', icon: 'document-text', href: '/(tabs)/notes', color: colors.mint },
+          { label: 'Notes', icon: 'document-text', href: '/notes', color: colors.mint },
           { label: 'Groups', icon: 'people', href: '/(tabs)/groups', color: colors.purpleSoft },
         ].map((item) => (
           <Pressable

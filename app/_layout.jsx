@@ -47,11 +47,13 @@ export default function RootLayout() {
               screenOptions={{
                 headerShown: false,
                 contentStyle: { backgroundColor: colors.bg },
-                animation: 'fade',
+                animation: 'slide_from_right',
               }}>
               <Stack.Screen name="index" />
               <Stack.Screen name="(auth)" />
               <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="announcements" options={{ animation: 'slide_from_right' }} />
+              <Stack.Screen name="notes" options={{ animation: 'slide_from_right' }} />
             </Stack>
           </OverlayProvider>
         </ToastProvider>

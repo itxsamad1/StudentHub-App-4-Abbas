@@ -1,26 +1,28 @@
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
-import { Screen } from '../../components/Screen';
-import { Card } from '../../components/Card';
-import { EmptyState } from '../../components/EmptyState';
-import { Fab } from '../../components/Fab';
-import { FormModal } from '../../components/FormModal';
-import { Input } from '../../components/Input';
-import { useAuth } from '../../context/AuthContext';
-import { useToast } from '../../context/ToastContext';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { Screen } from '../components/Screen';
+import { Card } from '../components/Card';
+import { EmptyState } from '../components/EmptyState';
+import { Fab } from '../components/Fab';
+import { FormModal } from '../components/FormModal';
+import { Input } from '../components/Input';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import {
   createAnnouncement,
   deleteAnnouncement,
   getAnnouncements,
-} from '../../utils/announcements';
-import { colors } from '../../constants/theme';
+} from '../utils/announcements';
+import { colors } from '../constants/theme';
 
 const emptyForm = { title: '', description: '' };
 
 export default function AnnouncementsScreen() {
   const { user } = useAuth();
   const toast = useToast();
+  const router = useRouter();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -46,7 +48,7 @@ export default function AnnouncementsScreen() {
 
   const onSave = async () => {
     if (!form.title.trim()) {
-      toast.show('Enter announcement title', 'error');
+      toast.show('Please enter a notice title.', 'error');
       return;
     }
     setSaving(true);
@@ -66,7 +68,7 @@ export default function AnnouncementsScreen() {
   const onDelete = async (item) => {
     const canDelete = item.createdBy === user?.uid || item.createdBy === 'system';
     if (!canDelete) {
-      toast.show('You can only delete your own notices', 'error');
+      toast.show('You can only delete your own notices.', 'error');
       return;
     }
     try {
@@ -89,12 +91,29 @@ export default function AnnouncementsScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen title="Announcements" subtitle="Campus notices" loading={loading}>
+      <Screen
+        title="Notifications"
+        subtitle="Campus notices"
+        loading={loading}
+        right={
+          <Pressable
+            onPress={() => router.back()}
+            style={{
+              width: 42,
+              height: 42,
+              borderRadius: 21,
+              backgroundColor: colors.white,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Ionicons name="arrow-back" size={18} color={colors.ink} />
+          </Pressable>
+        }>
         {items.length === 0 ? (
           <EmptyState
             icon="megaphone-outline"
-            title="No announcements yet"
-            subtitle="Tap + to post a campus notice. First login also seeds sample notices."
+            title="No notices yet"
+            subtitle="Tap + to post a campus notice for other students."
           />
         ) : (
           items.map((item, index) => (
@@ -147,7 +166,7 @@ export default function AnnouncementsScreen() {
 
       <FormModal
         visible={modalOpen}
-        title="Post announcement"
+        title="Post notice"
         onClose={() => setModalOpen(false)}
         onSubmit={onSave}
         loading={saving}

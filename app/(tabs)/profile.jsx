@@ -135,14 +135,14 @@ export default function ProfileScreen() {
         <Card
           style={{ flex: 1 }}
           color={colors.mint}
-          onPress={() => router.push('/(tabs)/notes')}>
+          onPress={() => router.push('/notes')}>
           <Text style={{ fontFamily: 'DMSans_700Bold', fontSize: 14, color: colors.ink }}>Notes</Text>
           <Text style={{ marginTop: 4, fontSize: 11, color: colors.inkSoft }}>Open notebook</Text>
         </Card>
         <Card
           style={{ flex: 1 }}
           color={colors.peach}
-          onPress={() => router.push('/(tabs)/announcements')}>
+          onPress={() => router.push('/announcements')}>
           <Text style={{ fontFamily: 'DMSans_700Bold', fontSize: 14, color: colors.ink }}>Notices</Text>
           <Text style={{ marginTop: 4, fontSize: 11, color: colors.inkSoft }}>Campus updates</Text>
         </Card>

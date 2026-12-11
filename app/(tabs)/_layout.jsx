@@ -22,8 +22,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="tasks" options={{ title: 'Tasks' }} />
       <Tabs.Screen name="groups" options={{ title: 'Groups' }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
-      <Tabs.Screen name="notes" options={{ href: null }} />
-      <Tabs.Screen name="announcements" options={{ href: null }} />
       <Tabs.Screen name="group/[id]" options={{ href: null }} />
     </Tabs>
   );
